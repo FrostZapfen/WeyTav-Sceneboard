@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Icons and tiles now scale only up to 130 % (was 220 %).
+- New reset button in the Sceneboard header: back to the default size and position.
+- The "Reverse the effect?" dialog now has three equally sized buttons in the order Yes, reverse | No | Cancel and a wider layout.
+- Buttons can be reordered by drag and drop in the settings matrix, including moving them into another category. The arrows remain as an alternative for touch screens.
+
 ## 1.0.0
 
 First public release.

@@ -7,14 +7,14 @@ A clapperboard button in your chat bar that opens a floating, soundboard-style p
 ## Features
 
 - **One-click commands.** Buttons are grouped into categories (System, Scene, NSFW by default). Add, rename, reorder or delete categories freely. At least one category always exists.
-- **Floating window.** Drag it by the header, resize it from the bottom-right corner. Position and size are remembered, icons and tiles scale with the window, and a double-click on the header resets it. `Esc` closes the topmost layer.
+- **Floating window.** Drag it by the header, resize it from the bottom-right corner. Position and size are remembered, and icons and tiles scale with the window (70 % to 130 %). The reset button in the header (or a double-click on the header) restores the default size and position. `Esc` closes the topmost layer.
 - **Lives in the Quick Reply bar.** The button sits next to your other quick buttons. If the bar is not available it falls back to the chat input row.
 - **Three button modes**
   - **Ongoing:** the command is attached (invisibly) to every message while the button is lit. Good for scene styles and dynamics. "Only one active at a time" can be enabled per category.
   - **Effect:** sent once with the next reply, and the button stays lit as a reminder. Good for lasting changes such as size. Effects never exclude each other.
   - **One-shot:** the command is inserted as a line into the chat box. Click several buttons, add your own text, and send everything as **one** real user message.
 - **Targets and details.** Buttons can ask for a character (`{{char}}`, `{{user}}`, group members, saved sub-character names, or free text) and extra details such as size, type or time period, with quick-pick suggestions and help text.
-- **Reverse or keep.** Clicking a lit button asks "Reverse the effect?" Yes sends a revoke to the AI, No only switches the button off and sends nothing. The question can be turned off.
+- **Reverse or keep.** Clicking a lit button asks "Reverse the effect?" with three equal buttons: **Yes, reverse** sends a revoke to the AI, **No** only switches the button off and sends nothing, **Cancel** changes nothing. The question can be turned off.
 - **Everything is editable.** A gear menu gives you a matrix to show or hide buttons, an editor for every field, and a form for new commands that can write the lorebook entry for you.
 - **Hidden directives with a "never quote" rule.** The wording the AI receives is editable, and a debug box shows exactly what is sent.
 
@@ -61,7 +61,7 @@ Entries that take arguments describe them inside the entry, for example `!Feral 
 | Section | What it does |
 |---|---|
 | Categories | Add, rename, reorder and delete categories. Per category: "Only one active at a time". Deleting moves buttons into the next category. |
-| Buttons | Matrix of all buttons (three per row). Switch to show or hide, arrows to reorder, pen to edit name, icon, category, mode, command and fields. |
+| Buttons | Matrix of all buttons (three per row). Switch to show or hide, drag and drop (or the arrows) to reorder, even into another category, pen to edit name, icon, category, mode, command and fields. |
 | New command | Title, keyword(s), command content, category, icon, mode, fields. Optionally writes the lorebook entry straight into a lorebook you pick. |
 | Behavior | Ask before switching a button off. |
 | Message wording | The text sent to the AI for active commands, revokes and one-shot lines. |

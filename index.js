@@ -520,10 +520,10 @@ function openConfirm(btn) {
         <h3><i class="fa-solid ${esc(btn.icon)}"></i> ${esc(btn.name)}</h3>
         <p>Switch off <b>${esc(label)}</b>. Reverse the effect?</p>
         <small class="sb-hint"><b>Yes</b> tells the AI to undo or end it. <b>No</b> only switches the button off: the effect stays in the story and nothing is sent to the AI.</small>
-        <div class="sb-sub-buttons">
-            <div id="sb_confirm_cancel" class="menu_button">Cancel</div>
-            <div id="sb_confirm_no" class="menu_button">No, keep it</div>
+        <div class="sb-confirm-buttons">
             <div id="sb_confirm_yes" class="menu_button sb-ok">Yes, reverse</div>
+            <div id="sb_confirm_no" class="menu_button">No</div>
+            <div id="sb_confirm_cancel" class="menu_button">Cancel</div>
         </div>`);
     $('#sb_confirm').removeClass('sb-hidden');
     $('#sb_confirm_cancel').on('click', closeConfirm);
@@ -597,7 +597,7 @@ function setGeometry(g) {
     panel.style.width = geom.width + 'px';
     panel.style.height = geom.height + 'px';
     // Icons, tiles and spacing scale with the window width
-    panel.style.setProperty('--sb-scale', clamp(geom.width / 480, 0.7, 2.2).toFixed(3));
+    panel.style.setProperty('--sb-scale', clamp(geom.width / 480, 0.7, 1.3).toFixed(3));
 }
 
 function applyGeometry() {
@@ -620,6 +620,13 @@ function applyGeometry() {
         width,
         height,
     });
+}
+
+// Back to the default size and position (above the Quick Reply bar)
+function resetGeometry() {
+    getSettings().ui = null;
+    saveSettingsDebounced();
+    applyGeometry();
 }
 
 function persistGeometry() {
@@ -677,9 +684,7 @@ function enableDragAndResize() {
     // Double-click on the header: reset position and size
     head.addEventListener('dblclick', (e) => {
         if (e.target.closest('.sb-icon-btn')) return;
-        getSettings().ui = null;
-        saveSettingsDebounced();
-        applyGeometry();
+        resetGeometry();
     });
 
     window.addEventListener('resize', () => {
@@ -825,7 +830,8 @@ function renderMatrix() {
                 const cells = btns
                     .map(
                         (b) => `
-            <div class="sb-cell ${b.enabled === false ? 'sb-off' : ''}" data-id="${esc(b.id)}">
+            <div class="sb-cell ${b.enabled === false ? 'sb-off' : ''}" data-id="${esc(b.id)}" draggable="true">
+                <i class="fa-solid fa-grip-vertical sb-grip" title="Drag to reorder"></i>
                 <label class="sb-switch" title="Show on the Sceneboard"><input type="checkbox" data-act="enabled" ${b.enabled === false ? '' : 'checked'}><span class="sb-slider"></span></label>
                 <i class="fa-solid ${esc(b.icon)}"></i>
                 <span class="sb-cell-name">${esc(b.name)}</span>
@@ -838,7 +844,7 @@ function renderMatrix() {
                     )
                     .join('');
                 return `<div class="sb-mx-title" data-cat="${esc(c.id)}">${esc(c.name)}</div>
-                    <div class="sb-mx-grid">${cells || '<div class="sb-empty">No buttons in this category</div>'}</div>`;
+                    <div class="sb-mx-grid" data-cat="${esc(c.id)}">${cells || '<div class="sb-empty">No buttons in this category</div>'}</div>`;
             })
             .join(''),
     );
@@ -961,6 +967,36 @@ function moveButton(id, dir) {
     [arr[i], arr[j]] = [arr[j], arr[i]];
 }
 
+// Drag and drop: put a button before/after another one (and into that button's category)
+function moveButtonTo(id, targetId, after) {
+    if (id === targetId) return;
+    const arr = getSettings().buttons;
+    const from = arr.findIndex((b) => b.id === id);
+    if (from < 0) return;
+    const [btn] = arr.splice(from, 1);
+    const to = arr.findIndex((b) => b.id === targetId);
+    if (to < 0) {
+        arr.push(btn);
+        return;
+    }
+    btn.category = arr[to].category;
+    arr.splice(after ? to + 1 : to, 0, btn);
+}
+
+// Drag and drop: drop onto the empty area of a category (appends the button to it)
+function moveButtonToCategoryEnd(id, catId) {
+    const arr = getSettings().buttons;
+    const from = arr.findIndex((b) => b.id === id);
+    if (from < 0) return;
+    const [btn] = arr.splice(from, 1);
+    btn.category = catId;
+    let last = -1;
+    arr.forEach((b, i) => {
+        if (b.category === catId) last = i;
+    });
+    arr.splice(last + 1, 0, btn);
+}
+
 function moveCategory(id, dir) {
     const arr = getSettings().categories;
     const i = arr.findIndex((c) => c.id === id);
@@ -993,7 +1029,7 @@ function afterStructureChange() {
 }
 
 function bindEditor() {
-    // Kategorien
+    // Categories
     $('#sb_ed_cats').on('input', '[data-act="cat-name"]', function () {
         const id = $(this).closest('.sb-cat-row').data('id');
         const cat = findCategory(String(id));
@@ -1023,7 +1059,7 @@ function bindEditor() {
         afterStructureChange();
     });
 
-    // Matrix
+    // Button matrix
     $('#sb_ed_matrix').on('change', '[data-act="enabled"]', function () {
         const id = String($(this).closest('.sb-cell').data('id'));
         const btn = findButton(id);
@@ -1049,7 +1085,60 @@ function bindEditor() {
         renderPanel();
     });
 
-    // Button bearbeiten
+    // Drag and drop reordering (the arrows still work, e.g. on touch screens)
+    let dragId = null;
+    const clearDropMarks = () => $('#sb_ed_matrix .sb-drop-before, #sb_ed_matrix .sb-drop-after, #sb_ed_matrix .sb-drop-end').removeClass('sb-drop-before sb-drop-after sb-drop-end');
+    const finishDrop = () => {
+        dragId = null;
+        clearDropMarks();
+        saveSettingsDebounced();
+        renderMatrix();
+        renderPanel();
+        renderEditBox();
+    };
+    const isAfter = (e, el) => {
+        const r = el.getBoundingClientRect();
+        return e.originalEvent.clientX > r.left + r.width / 2;
+    };
+    $('#sb_ed_matrix').on('dragstart', '.sb-cell', function (e) {
+        dragId = String($(this).data('id'));
+        const dt = e.originalEvent.dataTransfer;
+        dt.effectAllowed = 'move';
+        dt.setData('text/plain', dragId);
+        $(this).addClass('sb-dragging');
+    });
+    $('#sb_ed_matrix').on('dragend', '.sb-cell', function () {
+        dragId = null;
+        clearDropMarks();
+        $(this).removeClass('sb-dragging');
+    });
+    $('#sb_ed_matrix').on('dragover', '.sb-cell', function (e) {
+        if (!dragId) return;
+        e.preventDefault();
+        clearDropMarks();
+        $(this).addClass(isAfter(e, this) ? 'sb-drop-after' : 'sb-drop-before');
+    });
+    $('#sb_ed_matrix').on('drop', '.sb-cell', function (e) {
+        if (!dragId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        moveButtonTo(dragId, String($(this).data('id')), isAfter(e, this));
+        finishDrop();
+    });
+    $('#sb_ed_matrix').on('dragover', '.sb-mx-grid', function (e) {
+        if (!dragId || $(e.target).closest('.sb-cell').length) return;
+        e.preventDefault();
+        clearDropMarks();
+        $(this).addClass('sb-drop-end');
+    });
+    $('#sb_ed_matrix').on('drop', '.sb-mx-grid', function (e) {
+        if (!dragId || $(e.target).closest('.sb-cell').length) return;
+        e.preventDefault();
+        moveButtonToCategoryEnd(dragId, String($(this).data('cat')));
+        finishDrop();
+    });
+
+    // Edit a button
     $('#sb_ed_edit').on('input change', '[data-field]', function (e) {
         const btn = findButton(String(editingId));
         if (!btn) return;
@@ -1075,7 +1164,7 @@ function bindEditor() {
         refreshAll();
     });
 
-    // Neues Kommando
+    // New command
     $('#sb_ed_new').on('input change', '[data-draft]', function () {
         newDraft[$(this).data('draft')] = String($(this).val());
     });
@@ -1164,6 +1253,7 @@ function buildUi() {
             <div id="sb_head" class="sb-head">
                 <span class="sb-title">SCENEBOARD <small>COMMAND PANEL</small></span>
                 <span>
+                    <span id="sb_reset_geom" class="sb-icon-btn" title="Reset size and position"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></span>
                     <span id="sb_gear" class="sb-icon-btn" title="Settings"><i class="fa-solid fa-gear"></i></span>
                     <span id="sb_close" class="sb-icon-btn" title="Close (Esc)"><i class="fa-solid fa-xmark"></i></span>
                 </span>
@@ -1178,7 +1268,7 @@ function buildUi() {
             </div>
         </div>
 
-        <div id="sb_confirm" class="sb-modal sb-hidden">
+        <div id="sb_confirm" class="sb-modal sb-confirm sb-hidden">
             <div class="sb-modal-inner sb-small">
                 <div class="sb-body-scroll"></div>
             </div>
@@ -1196,7 +1286,7 @@ function buildUi() {
                     <div id="sb_cat_add" class="menu_button">Add category</div>
 
                     <div class="sb-ed-title">Buttons</div>
-                    <small class="sb-hint">Use the switch to show or hide a button on the Sceneboard. Use the arrows to change the order and the pen to edit.</small>
+                    <small class="sb-hint">Use the switch to show or hide a button on the Sceneboard. Drag a button to reorder it (also into another category), or use the arrows. The pen edits the button.</small>
                     <div id="sb_ed_matrix"></div>
                     <div id="sb_ed_edit"></div>
 
@@ -1229,6 +1319,7 @@ function buildUi() {
     `);
 
     $('#sb_close').on('click', closePanel);
+    $('#sb_reset_geom').on('click', resetGeometry);
     $('#sb_gear').on('click', openEditor);
     $('#sb_editor_close').on('click', closeEditor);
     $('#sb_body').on('click', '.sb-tile', function () {

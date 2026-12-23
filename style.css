@@ -519,3 +519,58 @@
     font-family: 'Courier New', monospace;
     resize: vertical;
 }
+
+/* Confirmation dialog: three equally sized buttons (Yes | No | Cancel) */
+.sb-confirm .sb-modal-inner {
+    width: min(460px, 94vw);
+}
+
+.sb-confirm-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.sb-confirm-buttons .menu_button {
+    width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+}
+
+/* Drag and drop in the button matrix */
+.sb-cell[draggable='true'] {
+    cursor: grab;
+}
+
+.sb-grip {
+    flex: 0 0 auto;
+    opacity: 0.45;
+    font-size: 0.85em;
+}
+
+.sb-cell:hover .sb-grip {
+    opacity: 0.9;
+    color: var(--sb-red);
+}
+
+.sb-cell.sb-dragging {
+    opacity: 0.35;
+}
+
+.sb-cell.sb-drop-before {
+    box-shadow: inset 4px 0 0 var(--sb-red);
+}
+
+.sb-cell.sb-drop-after {
+    box-shadow: inset -4px 0 0 var(--sb-red);
+}
+
+.sb-mx-grid.sb-drop-end {
+    outline: 1px dashed var(--sb-red);
+    outline-offset: 2px;
+    min-height: 36px;
+}
