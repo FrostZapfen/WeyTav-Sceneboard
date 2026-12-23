@@ -1,0 +1,12 @@
+{
+    "display_name": "Sceneboard",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "YOUR-NAME",
+    "version": "1.0.0",
+    "homePage": "https://github.com/YOUR-NAME/SillyTavern-Sceneboard",
+    "auto_update": true
+}
